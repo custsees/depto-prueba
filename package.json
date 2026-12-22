@@ -1,0 +1,13 @@
+{
+  "name": "depto-prueba",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tiny test department for ChatGPT Sites, with made-up data.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}
