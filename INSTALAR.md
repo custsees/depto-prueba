@@ -10,7 +10,7 @@ El código ya está terminado. **Cópialo tal como está. No lo escribas de nuev
 2. Copia este repositorio completo en un proyecto nuevo. Si no puedes leerlo desde GitHub, detente y pide a la persona que descargue el ZIP (botón **Code**, luego **Download ZIP**) y te lo adjunte.
 3. Comprueba el código con `npm test`. Deben pasar 8 pruebas. No hace falta instalar paquetes.
 4. Construye con `npm run build`. El resultado queda en `dist/`.
-5. Usa Sites para crear un **sitio nuevo**. No uses ni cambies ningún sitio que la persona ya tenga. `.openai/hosting.json` pide una base de datos con el nombre `DB`; las tablas están en `drizzle/`.
+5. Usa Sites para crear un **sitio nuevo**. No uses ni cambies ningún otro sitio de la persona. Si un intento anterior de esta guía dejó un sitio "Departamento de prueba" sin publicar, pregunta si quiere continuar en ese. `.openai/hosting.json` pide una base de datos con el nombre `DB`; las tablas están en `drizzle/`.
 6. Deja el acceso **solo para la persona dueña**.
 7. Publica y abre la dirección. Pide a la persona que toque **Cargar ejemplos**. Deben aparecer tres facturas.
 
@@ -25,7 +25,9 @@ Empieza solo cuando la Parte 1 funcione.
 
 ## Si algo falla
 
-Detente después de dos intentos con el mismo error. No borres nada, no hagas público el sitio y no inventes que funcionó. Copia el mensaje exacto en el informe.
+**`Could not resolve host`:** este chat no tiene conexión con el servidor de Sites. Repetir no ayuda. Si estás en la aplicación de escritorio, di a la persona que pegue la misma línea en un chat nuevo de https://chatgpt.com, en su navegador.
+
+Con cualquier otro error, detente después de dos intentos iguales. No borres nada, no hagas público el sitio y no inventes que funcionó. Copia el mensaje exacto en el informe.
 
 ## Informe final
 

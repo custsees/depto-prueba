@@ -2,7 +2,7 @@
 
 A tiny department for [ChatGPT Sites](https://learn.chatgpt.com/docs/sites), built to test one thing: can a person who doesn't code install it by pasting one line? All the data is made up.
 
-**Para instalarlo**, pega esta línea en un chat nuevo de ChatGPT. Necesitas ChatGPT Plus o un plan superior.
+**Para instalarlo**, abre [chatgpt.com](https://chatgpt.com) en el navegador de tu computadora y pega esta línea en un chat nuevo. Necesitas ChatGPT Plus o un plan superior.
 
 ```text
 @Sites Abre https://github.com/custsees/depto-prueba y sigue INSTALAR.md para crear mi sitio privado.
