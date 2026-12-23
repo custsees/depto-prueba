@@ -2,7 +2,13 @@
 // Approving stays on the page, so only a person can do it.
 import { guardarBorrador, listarFacturas } from "./data.js";
 
+// ChatGPT can speak either form of the protocol: 2026-07-28 sends its version with every
+// request, and the earlier ones start with "initialize".
+const ACTUAL = "2026-07-28";
 const VERSIONES = ["2025-11-25", "2025-06-18", "2025-03-26"];
+const SERVIDOR = { name: "depto-prueba", title: "Departamento de prueba", version: "0.2.0" };
+const INSTRUCCIONES =
+  "Responde en el idioma de la persona. Los datos son inventados. Nunca digas que enviaste un mensaje.";
 const MAX_TEXTO = 600;
 
 const HERRAMIENTAS = [
@@ -53,6 +59,16 @@ async function usar(nombre, args, db, ownerId) {
   return null;
 }
 
+// The headers repeat what the body says. A request that contradicts itself is refused.
+function contradiccion(headers, version, method, nombre) {
+  const difiere = (cabecera, valor) => headers.has(cabecera) && headers.get(cabecera) !== valor;
+  return (
+    difiere("mcp-protocol-version", version) ||
+    difiere("mcp-method", method) ||
+    (method === "tools/call" && difiere("mcp-name", nombre))
+  );
+}
+
 export async function responderMcp(request, db, ownerId) {
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
   const responder = (cuerpo, status = 200) => Response.json({ jsonrpc: "2.0", ...cuerpo }, { status });
@@ -69,24 +85,44 @@ export async function responderMcp(request, db, ownerId) {
   const { id, method, params } = mensaje;
   if (id === undefined) return new Response(null, { status: 202 });
 
-  if (method === "initialize") {
-    const pedida = params?.protocolVersion;
-    return responder({
+  const version = params?._meta?.["io.modelcontextprotocol/protocolVersion"];
+  const actual = version !== undefined || method === "server/discover";
+  if (version !== undefined) {
+    if (contradiccion(request.headers, version, method, params.name)) {
+      return responder({ id, error: { code: -32020, message: "Header mismatch" } }, 400);
+    }
+    if (version !== ACTUAL) {
+      const data = { supported: [ACTUAL], requested: version };
+      return responder({ id, error: { code: -32022, message: "Unsupported protocol version", data } }, 400);
+    }
+  }
+  const exito = (result) =>
+    responder({
       id,
-      result: {
-        protocolVersion: VERSIONES.includes(pedida) ? pedida : VERSIONES[0],
-        capabilities: { tools: {} },
-        serverInfo: { name: "depto-prueba", title: "Departamento de prueba", version: "0.1.0" },
-        instructions: "Responde en el idioma de la persona. Los datos son inventados. Nunca digas que enviaste un mensaje.",
-      },
+      result: actual
+        ? { resultType: "complete", ...result, _meta: { "io.modelcontextprotocol/serverInfo": SERVIDOR } }
+        : result,
+    });
+  const cache = actual ? { ttlMs: 0, cacheScope: "private" } : {};
+
+  if (method === "server/discover") {
+    return exito({ supportedVersions: [ACTUAL], capabilities: { tools: {} }, instructions: INSTRUCCIONES, ...cache });
+  }
+  if (method === "initialize" && !actual) {
+    const pedida = params?.protocolVersion;
+    return exito({
+      protocolVersion: VERSIONES.includes(pedida) ? pedida : VERSIONES[0],
+      capabilities: { tools: {} },
+      serverInfo: SERVIDOR,
+      instructions: INSTRUCCIONES,
     });
   }
-  if (method === "ping") return responder({ id, result: {} });
-  if (method === "tools/list") return responder({ id, result: { tools: HERRAMIENTAS } });
+  if (method === "ping" && !actual) return exito({});
+  if (method === "tools/list") return exito({ tools: HERRAMIENTAS, ...cache });
   if (method === "tools/call") {
     const result = await usar(params?.name, params?.arguments, db, ownerId);
-    if (result) return responder({ id, result });
+    if (result) return exito(result);
     return responder({ id, error: { code: -32602, message: "Unknown tool" } });
   }
-  return responder({ id, error: { code: -32601, message: "Method not found" } });
+  return responder({ id, error: { code: -32601, message: "Method not found" } }, actual ? 404 : 200);
 }

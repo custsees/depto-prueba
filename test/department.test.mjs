@@ -36,14 +36,14 @@ const enviar = (ruta, datos = {}, { usuario = "ana", origen = { origin: SITIO } 
     }),
     env,
   );
-const mcp = async (method, params, usuario = "ana") => {
-  const headers = { "content-type": "application/json" };
+const mcp = async (method, params, usuario = "ana", cabeceras = {}) => {
+  const headers = { "content-type": "application/json", ...cabeceras };
   if (usuario) headers["oai-authenticated-user-id"] = usuario;
   const respuesta = await worker.fetch(
     new Request(SITIO + "/mcp", { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }),
     env,
   );
-  return { status: respuesta.status, cuerpo: respuesta.status === 200 ? await respuesta.json() : null };
+  return { status: respuesta.status, cuerpo: respuesta.status === 401 ? null : await respuesta.json() };
 };
 const guardar = (factura_id, texto) => mcp("tools/call", { name: "guardar_borrador", arguments: { factura_id, texto } });
 
@@ -80,6 +80,31 @@ test("the agent reads invoices and saves a draft that waits for a person", async
   assert.match((await mcp("tools/call", { name: "ver_pendientes" })).cuerpo.result.content[0].text, /F-002/);
   assert.equal((await guardar("F-001", "Hola, su factura venció.")).cuerpo.result.isError, false);
   assert.match(await (await ver()).text(), /Necesita tu decisión[\s\S]*Hola, su factura venció\./);
+});
+
+test("the agent also works with the 2026-07-28 protocol", async () => {
+  await enviar("/ejemplos");
+  const pedir = (method, params = {}, version = "2026-07-28", cabeceras = {}) =>
+    mcp(
+      method,
+      { ...params, _meta: { "io.modelcontextprotocol/protocolVersion": version, "io.modelcontextprotocol/clientCapabilities": {} } },
+      "ana",
+      { "mcp-protocol-version": version, "mcp-method": method, ...(params.name && { "mcp-name": params.name }), ...cabeceras },
+    );
+  const inicio = (await pedir("server/discover")).cuerpo.result;
+  assert.deepEqual(inicio.supportedVersions, ["2026-07-28"]);
+  const lista = (await pedir("tools/list")).cuerpo.result;
+  assert.equal(lista.tools.length, 2);
+  for (const r of [inicio, lista]) assert.deepEqual([r.resultType, r.ttlMs, r.cacheScope], ["complete", 0, "private"]);
+  const borrador = await pedir("tools/call", { name: "guardar_borrador", arguments: { factura_id: "F-002", texto: "Hola" } });
+  assert.deepEqual([borrador.cuerpo.result.resultType, borrador.cuerpo.result.isError], ["complete", false]);
+  assert.match(await (await ver()).text(), /Necesita tu decisión[\s\S]*Hola/);
+
+  const vieja = await pedir("tools/list", {}, "2099-01-01");
+  assert.deepEqual([vieja.status, vieja.cuerpo.error.code, vieja.cuerpo.error.data.supported], [400, -32022, ["2026-07-28"]]);
+  const contraria = await pedir("tools/list", {}, "2026-07-28", { "mcp-method": "tools/call" });
+  assert.deepEqual([contraria.status, contraria.cuerpo.error.code], [400, -32020]);
+  assert.equal((await pedir("no/existe")).status, 404);
 });
 
 test("an approved draft cannot change", async () => {

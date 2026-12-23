@@ -20,7 +20,7 @@ It needs Node.js 22.13 or newer and has no packages to install.
 
 | Command | Result |
 | --- | --- |
-| `npm test` | Runs the 8 tests |
+| `npm test` | Runs the 9 tests |
 | `npm run build` | Creates `dist/` in the layout Sites publishes |
 
 `src/index.js` is the server, `src/data.js` holds the database queries, `src/mcp.js` the agent's tools and `src/page.js` the page. Tables are in `drizzle/`.
